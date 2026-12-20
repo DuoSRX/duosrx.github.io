@@ -8,16 +8,25 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script>
-    const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
-    document.documentElement.dataset.theme = system;
-    try { document.documentElement.dataset.theme = localStorage.getItem('xp-theme') || system; } catch {}
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    function syncTheme() {
+      let theme;
+      try { theme = localStorage.getItem('xp-theme'); } catch {}
+      document.documentElement.dataset.theme = theme === 'day' || theme === 'night'
+        ? theme : dark.matches ? 'night' : 'day';
+    }
+    syncTheme();
+    dark.addEventListener('change', syncTheme);
+    window.addEventListener('storage', syncTheme);
+    window.addEventListener('pageshow', syncTheme);
   </script>
   <style>
     main { min-width: 0; overflow-wrap: anywhere; font-size: min(1em, 18px); }
-    h1 { margin: .4em 0 1em; font-size: clamp(29px, 5vw, 42px); }
-    time { display: block; margin-top: 2em; font: 14px var(--mono); }
+    .archive { margin-top: 2.5em; font: 14px var(--mono); }
+    h1 { margin: .4em 0 1em; font-size: clamp(29px, 5vw, 42px); text-wrap: balance; }
     code { font: .87em/1.6 var(--mono); }
-    pre { padding: 1em; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: auto; }
+    pre { padding: 1em; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: auto; border-radius: 6px; }
+    pre code { display: block; }
     hr { margin-top: 3em; border: none; border-top: 1px dashed var(--rule); }
   </style>
 </head>
@@ -25,7 +34,7 @@
 <div class="page">
 <main>
 <a href="/">← Xavier Perez</a>
-<time datetime="2014-05-25">May 25, 2014</time>
+<p class="archive">Archived · <time datetime="2014-05-25">May 25, 2014</time></p>
 <h1>Enqueuing Sidekiq Jobs Without Sidekiq</h1>
 <p>Let&rsquo;s say you have a running Sidekiq system and for whatever reason you need to enqueue
 jobs from another not ruby-based environment or system. It&rsquo;s actually quite simple as you
