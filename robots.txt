@@ -1,4 +1,4 @@
 User-agent: *
-Disallow: 
+Allow: /
 
-Sitemap: http://xavier-perez.com/sitemap.xml 
+Sitemap: https://xavier-perez.com/sitemap.xml

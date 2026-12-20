@@ -1,167 +1,69 @@
-
-<!DOCTYPE html>
-<!--[if IEMobile 7 ]><html class="no-js iem7"><![endif]-->
-<!--[if lt IE 9]><html class="no-js lte-ie8"><![endif]-->
-<!--[if (gt IE 8)|(gt IEMobile 7)|!(IEMobile)|!(IE)]><!--><html class="no-js" lang="en"><!--<![endif]-->
+<!doctype html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Enqueuing Sidekiq Jobs Without Sidekiq - Xavier Perez</title>
-  <meta name="author" content="Xavier Perez">
-
-  
-  <meta name="description" content="Let&rsquo;s say you have a running Sidekiq system and for whatever reason you need to enqueue
-jobs from another not ruby-based environment or system &hellip;">
-  
-
-  <!-- http://t.co/dKP3o1e -->
-  <meta name="HandheldFriendly" content="True">
-  <meta name="MobileOptimized" content="320">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  
-  <link rel="canonical" href="http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq">
-  <link href="/favicon.png" rel="icon">
-  <link href="/stylesheets/screen.css" media="screen, projection" rel="stylesheet" type="text/css">
-  <link href="/atom.xml" rel="alternate" title="Xavier Perez" type="application/atom+xml">
-  <script src="/javascripts/modernizr-2.0.js"></script>
-  <script src="//ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js"></script>
-  <script>!window.jQuery && document.write(unescape('%3Cscript src="./javascripts/libs/jquery.min.js"%3E%3C/script%3E'))</script>
-  <script src="/javascripts/octopress.js" type="text/javascript"></script>
-  <!--Fonts from Google"s Web font directory at http://google.com/webfonts -->
-<link href="//fonts.googleapis.com/css?family=PT+Serif:regular,italic,bold,bolditalic" rel="stylesheet" type="text/css">
-<link href="//fonts.googleapis.com/css?family=PT+Sans:regular,italic,bold,bolditalic" rel="stylesheet" type="text/css">
-
-  
-  <script type="text/javascript">
-    var _gaq = _gaq || [];
-    _gaq.push(['_setAccount', 'UA-51253034-1']);
-    _gaq.push(['_trackPageview']);
-
-    (function() {
-      var ga = document.createElement('script'); ga.type = 'text/javascript'; ga.async = true;
-      ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js';
-      var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(ga, s);
-    })();
+  <title>Enqueuing Sidekiq Jobs Without Sidekiq | Xavier Perez</title>
+  <link rel="canonical" href="https://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+    document.documentElement.dataset.theme = system;
+    try { document.documentElement.dataset.theme = localStorage.getItem('xp-theme') || system; } catch {}
   </script>
-
-
+  <style>
+    main { min-width: 0; overflow-wrap: anywhere; font-size: min(1em, 18px); }
+    h1 { margin: .4em 0 1em; font-size: clamp(29px, 5vw, 42px); }
+    time { display: block; margin-top: 2em; font: 14px var(--mono); }
+    code { font: .87em/1.6 var(--mono); }
+    pre { padding: 1em; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: auto; }
+    hr { margin-top: 3em; border: none; border-top: 1px dashed var(--rule); }
+  </style>
 </head>
-
-<body   >
-  <header role="banner"><hgroup>
-  <h1><a href="/">Xavier Perez</a></h1>
-  
-    <h2>Software developer</h2>
-  
-</hgroup>
-
-</header>
-  <nav role="navigation"><ul class="subscription" data-subscription="rss">
-  <li><a href="/atom.xml" rel="subscribe-rss" title="subscribe via RSS">RSS</a></li>
-  
-</ul>
-  
-<form action="https://www.google.com/search" method="get">
-  <fieldset role="search">
-    <input type="hidden" name="q" value="site:xavier-perez.com" />
-    <input class="search" type="text" name="q" results="0" placeholder="Search"/>
-  </fieldset>
-</form>
-  
-<ul class="main-navigation">
-  <li><a href="/">Blog</a></li>
-  <li><a href="/about">About</a></li>
-  <li><a href="/blog/archives">Archives</a></li>
-</ul>
-
-</nav>
-  <div id="main">
-    <div id="content">
-      <div>
-<article class="hentry" role="article">
-  
-  <header>
-    
-      <h1 class="entry-title">Enqueuing Sidekiq Jobs Without Sidekiq</h1>
-    
-    
-      <p class="meta">
-        
-
-
-
-
-
-
-
-
-  
-
-
-<time datetime="2014-05-25T05:00:00-07:00" pubdate data-updated="true">May 25<span>th</span>, 2014</time>
-        
-      </p>
-    
-  </header>
-
-
-<div class="entry-content"><p>Let&rsquo;s say you have a running Sidekiq system and for whatever reason you need to enqueue
+<body>
+<div class="page">
+<main>
+<a href="/">← Xavier Perez</a>
+<time datetime="2014-05-25">May 25, 2014</time>
+<h1>Enqueuing Sidekiq Jobs Without Sidekiq</h1>
+<p>Let&rsquo;s say you have a running Sidekiq system and for whatever reason you need to enqueue
 jobs from another not ruby-based environment or system. It&rsquo;s actually quite simple as you
 can directly push your jobs into Redis without the Sidekiq gem.</p>
 
 <p>First, let&rsquo;s create a very simple worker and enqueue it:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-<span class='line-number'>3</span>
-<span class='line-number'>4</span>
-<span class='line-number'>5</span>
-<span class='line-number'>6</span>
-<span class='line-number'>7</span>
-<span class='line-number'>8</span>
-<span class='line-number'>9</span>
-<span class='line-number'>10</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="k">class</span> <span class="nc">HardWorker</span>
-</span><span class='line'>  <span class="kp">include</span> <span class="ss">Sidekiq</span><span class="p">:</span><span class="ss">:Worker</span>
-</span><span class='line'>
-</span><span class='line'>  <span class="k">def</span> <span class="nf">perform</span><span class="p">(</span><span class="nb">name</span><span class="p">)</span>
-</span><span class='line'>    <span class="nb">puts</span> <span class="s2">&quot;Hey, I&#39;m a worker named </span><span class="si">#{</span><span class="nb">name</span><span class="si">}</span><span class="s2">&quot;</span>
-</span><span class='line'>  <span class="k">end</span>
-</span><span class='line'><span class="k">end</span>
-</span><span class='line'>
-</span><span class='line'><span class="no">HardWorker</span><span class="o">.</span><span class="n">perform_async</span><span class="p">(</span><span class="s2">&quot;foo&quot;</span><span class="p">)</span>
-</span><span class='line'><span class="c1"># =&gt; &quot;d34299988658f23c62c178da&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>class HardWorker
+  include Sidekiq::Worker
+
+  def perform(name)
+    puts &quot;Hey, I&#39;m a worker named #{name}&quot;
+  end
+end
+
+HardWorker.perform_async(&quot;foo&quot;)
+# =&gt; &quot;d34299988658f23c62c178da&quot;
+</code></pre>
 
 
 <p>Sidekiq gives us back a unique ID for that specific job. Let&rsquo;s have a look inside Redis:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-<span class='line-number'>3</span>
-<span class='line-number'>4</span>
-<span class='line-number'>5</span>
-<span class='line-number'>6</span>
-<span class='line-number'>7</span>
-<span class='line-number'>8</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">type</span> <span class="s2">&quot;queues&quot;</span>
-</span><span class='line'><span class="n">set</span>
-</span><span class='line'>
-</span><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">type</span> <span class="s2">&quot;queue:default&quot;</span>
-</span><span class='line'><span class="n">list</span>
-</span><span class='line'>
-</span><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">smembers</span> <span class="n">queues</span>
-</span><span class='line'><span class="mi">1</span><span class="p">)</span> <span class="s2">&quot;default&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>redis 127.0.0.1:6379&gt; type &quot;queues&quot;
+set
+
+redis 127.0.0.1:6379&gt; type &quot;queue:default&quot;
+list
+
+redis 127.0.0.1:6379&gt; smembers queues
+1) &quot;default&quot;
+</code></pre>
 
 
 <p>Now for simple jobs (as opposed to <em>scheduled</em> jobs), Sidekiq use two different keys: a list and a set. The set called <code>queues</code> by default only store the queues names. The list named <code>queue:nameofthequeue</code> actually store the job informations.  Let&rsquo;s have a closer look:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="no">LRANGE</span> <span class="ss">queue</span><span class="p">:</span><span class="n">default</span> <span class="mi">0</span> <span class="mi">1</span>
-</span><span class='line'><span class="mi">1</span><span class="p">)</span> <span class="s2">&quot;{</span><span class="se">\&quot;</span><span class="s2">retry</span><span class="se">\&quot;</span><span class="s2">:true,</span><span class="se">\&quot;</span><span class="s2">queue</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">default</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">class</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">HardWorker</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">args</span><span class="se">\&quot;</span><span class="s2">:[</span><span class="se">\&quot;</span><span class="s2">foo</span><span class="se">\&quot;</span><span class="s2">],</span><span class="se">\&quot;</span><span class="s2">jid</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">d34299988658f23c62c178da</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">enqueued_at</span><span class="se">\&quot;</span><span class="s2">:1400959039.450082}&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>redis 127.0.0.1:6379&gt; LRANGE queue:default 0 1
+1) &quot;{\&quot;retry\&quot;:true,\&quot;queue\&quot;:\&quot;default\&quot;,\&quot;class\&quot;:\&quot;HardWorker\&quot;,\&quot;args\&quot;:[\&quot;foo\&quot;],\&quot;jid\&quot;:\&quot;d34299988658f23c62c178da\&quot;,\&quot;enqueued_at\&quot;:1400959039.450082}&quot;
+</code></pre>
 
 
 <p>A-Ha! So a job is simply a hash serialized in JSON. Those are the required keys:</p>
@@ -188,41 +90,29 @@ can directly push your jobs into Redis without the Sidekiq gem.</p>
 
 <p>Pretty simple, eh? Now you might be wondering, what about scheduled job? Well it&rsquo;s not that much more complicated! First let&rsquo;s push a scheduled job:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="n">irb</span><span class="o">&gt;</span> <span class="no">HardWorker</span><span class="o">.</span><span class="n">perform_in</span><span class="p">(</span><span class="mi">10</span><span class="o">.</span><span class="n">minutes</span><span class="p">,</span> <span class="s2">&quot;foo&quot;</span><span class="p">)</span>
-</span><span class='line'>  <span class="o">=&gt;</span> <span class="s2">&quot;672512fcf9ba85078d73bd77&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>irb&gt; HardWorker.perform_in(10.minutes, &quot;foo&quot;)
+  =&gt; &quot;672512fcf9ba85078d73bd77&quot;
+</code></pre>
 
 
 <p>Then have a look at what&rsquo;s inside Redis:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-<span class='line-number'>3</span>
-<span class='line-number'>4</span>
-<span class='line-number'>5</span>
-<span class='line-number'>6</span>
-<span class='line-number'>7</span>
-<span class='line-number'>8</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">keys</span> <span class="o">*</span>
-</span><span class='line'><span class="mi">1</span><span class="p">)</span> <span class="s2">&quot;schedule&quot;</span>
-</span><span class='line'>
-</span><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">type</span> <span class="s2">&quot;schedule&quot;</span>
-</span><span class='line'><span class="n">zset</span>
-</span><span class='line'>
-</span><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">zrange</span> <span class="n">schedule</span> <span class="mi">0</span> <span class="mi">1</span>
-</span><span class='line'><span class="mi">1</span><span class="p">)</span> <span class="s2">&quot;{</span><span class="se">\&quot;</span><span class="s2">retry</span><span class="se">\&quot;</span><span class="s2">:true,</span><span class="se">\&quot;</span><span class="s2">queue</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">default</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">class</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">HardWorker</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">args</span><span class="se">\&quot;</span><span class="s2">:[</span><span class="se">\&quot;</span><span class="s2">foo</span><span class="se">\&quot;</span><span class="s2">],</span><span class="se">\&quot;</span><span class="s2">jid</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">672512fcf9ba85078d73bd77</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">enqueued_at</span><span class="se">\&quot;</span><span class="s2">:1400959918.936842}&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>redis 127.0.0.1:6379&gt; keys *
+1) &quot;schedule&quot;
+
+redis 127.0.0.1:6379&gt; type &quot;schedule&quot;
+zset
+
+redis 127.0.0.1:6379&gt; zrange schedule 0 1
+1) &quot;{\&quot;retry\&quot;:true,\&quot;queue\&quot;:\&quot;default\&quot;,\&quot;class\&quot;:\&quot;HardWorker\&quot;,\&quot;args\&quot;:[\&quot;foo\&quot;],\&quot;jid\&quot;:\&quot;672512fcf9ba85078d73bd77\&quot;,\&quot;enqueued_at\&quot;:1400959918.936842}&quot;
+</code></pre>
 
 
 <p>At first sight, there&rsquo;s not much difference besides the fact that the job is stored in a sorted set (<code>zset</code>) instead of a list. But it&rsquo;s in a sorted set, that means it must have score:</p>
 
-<figure class='code'><figcaption><span></span></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-</pre></td><td class='code'><pre><code class='ruby'><span class='line'><span class="n">redis</span> <span class="mi">127</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">0</span><span class="o">.</span><span class="mi">1</span><span class="p">:</span><span class="mi">6379</span><span class="o">&gt;</span> <span class="n">zscore</span> <span class="s2">&quot;schedule&quot;</span> <span class="s2">&quot;{</span><span class="se">\&quot;</span><span class="s2">retry</span><span class="se">\&quot;</span><span class="s2">:true,</span><span class="se">\&quot;</span><span class="s2">queue</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">default</span><span class="se">\&quot;</span><span class="s2">,</span><span class="se">\&quot;</span><span class="s2">class</span><span class="se">\&quot;</span><span class="s2">:</span><span class="se">\&quot;</span><span class="s2">HardWorker</span>
-</span><span class='line'><span class="s2">  &quot;</span><span class="mi">1400959928</span><span class="o">.</span><span class="mi">9367521</span><span class="s2">&quot;</span>
-</span></code></pre></td></tr></table></div></figure>
+<pre><code class='ruby'>redis 127.0.0.1:6379&gt; zscore &quot;schedule&quot; &quot;{\&quot;retry\&quot;:true,\&quot;queue\&quot;:\&quot;default\&quot;,\&quot;class\&quot;:\&quot;HardWorker
+  &quot;1400959928.9367521&quot;
+</code></pre>
 
 
 <p>The score is actually the time at which the job is supposed to be executed! This allow Sidekiq to use <code>ZRANGEBYSCORE</code> to simply pop the jobs that should be executed <sup id="fnref:1"><a href="#fn:1" rel="footnote">1</a></sup>. Now if you want to enqueue a scheduled job, you just have to add it to the <code>schedule</code> sorted set using <code>ZADD</code>!</p>
@@ -231,127 +121,68 @@ can directly push your jobs into Redis without the Sidekiq gem.</p>
 
 <p>For the sake of completion, here&rsquo;s a naive implementation in Go:</p>
 
-<figure class='code'><figcaption><span>Enqueue a Sidekiq job in Go</span><a href='https://gist.github.com/DuoSRX/8f3290d3d93e0054fe35'>Gist</a></figcaption><div class="highlight"><table><tr><td class="gutter"><pre class="line-numbers"><span class='line-number'>1</span>
-<span class='line-number'>2</span>
-<span class='line-number'>3</span>
-<span class='line-number'>4</span>
-<span class='line-number'>5</span>
-<span class='line-number'>6</span>
-<span class='line-number'>7</span>
-<span class='line-number'>8</span>
-<span class='line-number'>9</span>
-<span class='line-number'>10</span>
-<span class='line-number'>11</span>
-<span class='line-number'>12</span>
-<span class='line-number'>13</span>
-<span class='line-number'>14</span>
-<span class='line-number'>15</span>
-<span class='line-number'>16</span>
-<span class='line-number'>17</span>
-<span class='line-number'>18</span>
-<span class='line-number'>19</span>
-<span class='line-number'>20</span>
-<span class='line-number'>21</span>
-<span class='line-number'>22</span>
-<span class='line-number'>23</span>
-<span class='line-number'>24</span>
-<span class='line-number'>25</span>
-<span class='line-number'>26</span>
-<span class='line-number'>27</span>
-<span class='line-number'>28</span>
-<span class='line-number'>29</span>
-<span class='line-number'>30</span>
-<span class='line-number'>31</span>
-<span class='line-number'>32</span>
-<span class='line-number'>33</span>
-<span class='line-number'>34</span>
-<span class='line-number'>35</span>
-<span class='line-number'>36</span>
-<span class='line-number'>37</span>
-<span class='line-number'>38</span>
-<span class='line-number'>39</span>
-<span class='line-number'>40</span>
-<span class='line-number'>41</span>
-<span class='line-number'>42</span>
-<span class='line-number'>43</span>
-<span class='line-number'>44</span>
-<span class='line-number'>45</span>
-<span class='line-number'>46</span>
-<span class='line-number'>47</span>
-<span class='line-number'>48</span>
-<span class='line-number'>49</span>
-<span class='line-number'>50</span>
-<span class='line-number'>51</span>
-<span class='line-number'>52</span>
-<span class='line-number'>53</span>
-<span class='line-number'>54</span>
-<span class='line-number'>55</span>
-<span class='line-number'>56</span>
-<span class='line-number'>57</span>
-<span class='line-number'>58</span>
-<span class='line-number'>59</span>
-<span class='line-number'>60</span>
-</pre></td><td class='code'><pre><code class='go'><span class='line'><span class="kn">package</span> <span class="nx">main</span>
-</span><span class='line'>
-</span><span class='line'><span class="kn">import</span> <span class="p">(</span>
-</span><span class='line'>  <span class="s">&quot;crypto/rand&quot;</span>
-</span><span class='line'>  <span class="s">&quot;encoding/hex&quot;</span>
-</span><span class='line'>  <span class="s">&quot;encoding/json&quot;</span>
-</span><span class='line'>  <span class="s">&quot;fmt&quot;</span>
-</span><span class='line'>  <span class="s">&quot;github.com/garyburd/redigo/redis&quot;</span>
-</span><span class='line'>  <span class="s">&quot;io&quot;</span>
-</span><span class='line'>  <span class="s">&quot;time&quot;</span>
-</span><span class='line'><span class="p">)</span>
-</span><span class='line'>
-</span><span class='line'><span class="kd">type</span> <span class="nx">Job</span> <span class="kd">struct</span> <span class="p">{</span>
-</span><span class='line'>  <span class="nx">JID</span>        <span class="kt">string</span>   <span class="s">`json:&quot;jid&quot;`</span>
-</span><span class='line'>  <span class="nx">Retry</span>      <span class="kt">bool</span>     <span class="s">`json:&quot;retry&quot;`</span>
-</span><span class='line'>  <span class="nx">Queue</span>      <span class="kt">string</span>   <span class="s">`json:&quot;queue&quot;`</span>
-</span><span class='line'>  <span class="nx">Class</span>      <span class="kt">string</span>   <span class="s">`json:&quot;class&quot;`</span>
-</span><span class='line'>  <span class="nx">Args</span>       <span class="p">[]</span><span class="kt">string</span> <span class="s">`json:&quot;args&quot;`</span>
-</span><span class='line'>  <span class="nx">EnqueuedAt</span> <span class="kt">int64</span>    <span class="s">`json:&quot;enqueued_at&quot;`</span>
-</span><span class='line'><span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'><span class="kd">func</span> <span class="nx">randomHex</span><span class="p">(</span><span class="nx">n</span> <span class="kt">int</span><span class="p">)</span> <span class="kt">string</span> <span class="p">{</span>
-</span><span class='line'>  <span class="nx">id</span> <span class="o">:=</span> <span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span> <span class="nx">n</span><span class="p">)</span>
-</span><span class='line'>  <span class="nx">io</span><span class="p">.</span><span class="nx">ReadFull</span><span class="p">(</span><span class="nx">rand</span><span class="p">.</span><span class="nx">Reader</span><span class="p">,</span> <span class="nx">id</span><span class="p">)</span>
-</span><span class='line'>  <span class="k">return</span> <span class="nx">hex</span><span class="p">.</span><span class="nx">EncodeToString</span><span class="p">(</span><span class="nx">id</span><span class="p">)</span>
-</span><span class='line'><span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'><span class="kd">func</span> <span class="p">(</span><span class="nx">job</span> <span class="o">*</span><span class="nx">Job</span><span class="p">)</span> <span class="nx">Enqueue</span><span class="p">()</span> <span class="kt">string</span> <span class="p">{</span>
-</span><span class='line'>  <span class="nx">conn</span><span class="p">,</span> <span class="nx">err</span> <span class="o">:=</span> <span class="nx">redis</span><span class="p">.</span><span class="nx">Dial</span><span class="p">(</span><span class="s">&quot;tcp&quot;</span><span class="p">,</span> <span class="s">&quot;:6379&quot;</span><span class="p">)</span>
-</span><span class='line'>  <span class="k">if</span> <span class="nx">err</span> <span class="o">!=</span> <span class="kc">nil</span> <span class="p">{</span>
-</span><span class='line'>    <span class="nb">panic</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span>
-</span><span class='line'>  <span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'>  <span class="nx">encoded</span><span class="p">,</span> <span class="nx">_</span> <span class="o">:=</span> <span class="nx">json</span><span class="p">.</span><span class="nx">Marshal</span><span class="p">(</span><span class="nx">job</span><span class="p">)</span>
-</span><span class='line'>
-</span><span class='line'>  <span class="nx">conn</span><span class="p">.</span><span class="nx">Send</span><span class="p">(</span><span class="s">&quot;SADD&quot;</span><span class="p">,</span> <span class="s">&quot;queues&quot;</span><span class="p">,</span> <span class="nx">job</span><span class="p">.</span><span class="nx">Queue</span><span class="p">)</span>
-</span><span class='line'>  <span class="nx">conn</span><span class="p">.</span><span class="nx">Send</span><span class="p">(</span><span class="s">&quot;LPUSH&quot;</span><span class="p">,</span> <span class="s">&quot;queue:&quot;</span><span class="o">+</span><span class="nx">job</span><span class="p">.</span><span class="nx">Queue</span><span class="p">,</span> <span class="nb">string</span><span class="p">(</span><span class="nx">encoded</span><span class="p">))</span>
-</span><span class='line'>  <span class="nx">conn</span><span class="p">.</span><span class="nx">Flush</span><span class="p">()</span>
-</span><span class='line'>  <span class="nx">conn</span><span class="p">.</span><span class="nx">Close</span><span class="p">()</span>
-</span><span class='line'>
-</span><span class='line'>  <span class="k">return</span> <span class="nx">job</span><span class="p">.</span><span class="nx">JID</span>
-</span><span class='line'><span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'><span class="kd">func</span> <span class="nx">NewJob</span><span class="p">(</span><span class="nx">class</span><span class="p">,</span> <span class="nx">queue</span> <span class="kt">string</span><span class="p">,</span> <span class="nx">args</span> <span class="p">[]</span><span class="kt">string</span><span class="p">)</span> <span class="o">*</span><span class="nx">Job</span> <span class="p">{</span>
-</span><span class='line'>  <span class="nx">job</span> <span class="o">:=</span> <span class="o">&amp;</span><span class="nx">Job</span><span class="p">{</span>
-</span><span class='line'>    <span class="nx">JID</span><span class="p">:</span>        <span class="nx">randomHex</span><span class="p">(</span><span class="mi">12</span><span class="p">),</span>
-</span><span class='line'>    <span class="nx">Retry</span><span class="p">:</span>      <span class="kc">false</span><span class="p">,</span>
-</span><span class='line'>    <span class="nx">Queue</span><span class="p">:</span>      <span class="nx">queue</span><span class="p">,</span>
-</span><span class='line'>    <span class="nx">Class</span><span class="p">:</span>      <span class="nx">class</span><span class="p">,</span>
-</span><span class='line'>    <span class="nx">Args</span><span class="p">:</span>       <span class="nx">args</span><span class="p">,</span>
-</span><span class='line'>    <span class="nx">EnqueuedAt</span><span class="p">:</span> <span class="nx">time</span><span class="p">.</span><span class="nx">Now</span><span class="p">().</span><span class="nx">Unix</span><span class="p">(),</span>
-</span><span class='line'>  <span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'>  <span class="k">return</span> <span class="nx">job</span>
-</span><span class='line'><span class="p">}</span>
-</span><span class='line'>
-</span><span class='line'><span class="kd">func</span> <span class="nx">main</span><span class="p">()</span> <span class="p">{</span>
-</span><span class='line'>  <span class="nx">job</span> <span class="o">:=</span> <span class="nx">NewJob</span><span class="p">(</span><span class="s">&quot;HardWorker&quot;</span><span class="p">,</span> <span class="s">&quot;default&quot;</span><span class="p">,</span> <span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&quot;foo&quot;</span><span class="p">})</span>
-</span><span class='line'>  <span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="nx">job</span><span class="p">.</span><span class="nx">Enqueue</span><span class="p">())</span>
-</span><span class='line'><span class="p">}</span>
-</span></code></pre></td></tr></table></div></figure>
+<p><span>Enqueue a Sidekiq job in Go</span> · <a href='https://gist.github.com/DuoSRX/8f3290d3d93e0054fe35'>Gist</a></p>
+<pre><code class='go'>package main
+
+import (
+  &quot;crypto/rand&quot;
+  &quot;encoding/hex&quot;
+  &quot;encoding/json&quot;
+  &quot;fmt&quot;
+  &quot;github.com/garyburd/redigo/redis&quot;
+  &quot;io&quot;
+  &quot;time&quot;
+)
+
+type Job struct {
+  JID        string   `json:&quot;jid&quot;`
+  Retry      bool     `json:&quot;retry&quot;`
+  Queue      string   `json:&quot;queue&quot;`
+  Class      string   `json:&quot;class&quot;`
+  Args       []string `json:&quot;args&quot;`
+  EnqueuedAt int64    `json:&quot;enqueued_at&quot;`
+}
+
+func randomHex(n int) string {
+  id := make([]byte, n)
+  io.ReadFull(rand.Reader, id)
+  return hex.EncodeToString(id)
+}
+
+func (job *Job) Enqueue() string {
+  conn, err := redis.Dial(&quot;tcp&quot;, &quot;:6379&quot;)
+  if err != nil {
+    panic(err)
+  }
+
+  encoded, _ := json.Marshal(job)
+
+  conn.Send(&quot;SADD&quot;, &quot;queues&quot;, job.Queue)
+  conn.Send(&quot;LPUSH&quot;, &quot;queue:&quot;+job.Queue, string(encoded))
+  conn.Flush()
+  conn.Close()
+
+  return job.JID
+}
+
+func NewJob(class, queue string, args []string) *Job {
+  job := &amp;Job{
+    JID:        randomHex(12),
+    Retry:      false,
+    Queue:      queue,
+    Class:      class,
+    Args:       args,
+    EnqueuedAt: time.Now().Unix(),
+  }
+
+  return job
+}
+
+func main() {
+  job := NewJob(&quot;HardWorker&quot;, &quot;default&quot;, []string{&quot;foo&quot;})
+  fmt.Println(job.Enqueue())
+}
+</code></pre>
 
 <div class="footnotes">
 <hr/>
@@ -360,154 +191,7 @@ can directly push your jobs into Redis without the Sidekiq gem.</p>
 <p><a href="https://github.com/mperham/sidekiq/blob/master/lib/sidekiq/scheduled.rb#L35">Here&rsquo;s where the magic happens in the Sidekiq code</a><a href="#fnref:1" rev="footnote">&#8617;</a></p></li>
 </ol>
 </div>
-
+</main>
 </div>
-
-
-  <footer>
-    <p class="meta">
-      
-  
-
-<span class="byline author vcard">Posted by <span class="fn">Xavier Perez</span></span>
-
-      
-
-
-
-
-
-
-
-
-  
-
-
-<time datetime="2014-05-25T05:00:00-07:00" pubdate data-updated="true">May 25<span>th</span>, 2014</time>
-      
-
-
-    </p>
-    
-      <div class="sharing">
-  
-  <a href="//twitter.com/share" class="twitter-share-button" data-url="http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/" data-via="DuoSRX" data-counturl="http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/" >Tweet</a>
-  
-  
-  
-</div>
-
-    
-    <p class="meta">
-      
-      
-    </p>
-  </footer>
-</article>
-
-  <section>
-    <h1>Comments</h1>
-    <div id="disqus_thread" aria-live="polite"><noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript">comments powered by Disqus.</a></noscript>
-</div>
-  </section>
-
-</div>
-
-<aside class="sidebar">
-  
-    <section>
-  <h1>Recent Posts</h1>
-  <ul id="recent_posts">
-    
-      <li class="post">
-        <a href="/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/">Enqueuing Sidekiq Jobs Without Sidekiq</a>
-      </li>
-    
-  </ul>
-</section>
-
-<section>
-  <h1>GitHub Repos</h1>
-  <ul id="gh_repos">
-    <li class="loading">Status updating...</li>
-  </ul>
-  
-  <a href="https://github.com/DuoSRX">@DuoSRX</a> on GitHub
-  
-  <script type="text/javascript">
-    $(document).ready(function(){
-        if (!window.jXHR){
-            var jxhr = document.createElement('script');
-            jxhr.type = 'text/javascript';
-            jxhr.src = '/javascripts/libs/jXHR.js';
-            var s = document.getElementsByTagName('script')[0];
-            s.parentNode.insertBefore(jxhr, s);
-        }
-
-        github.showRepos({
-            user: 'DuoSRX',
-            count: 8,
-            skip_forks: true,
-            target: '#gh_repos'
-        });
-    });
-  </script>
-  <script src="/javascripts/github.js" type="text/javascript"> </script>
-</section>
-
-
-
-
-
-  
-</aside>
-
-
-    </div>
-  </div>
-  <footer role="contentinfo"><p>
-  Copyright &copy; 2014 - Xavier Perez -
-  <span class="credit">Powered by <a href="http://octopress.org">Octopress</a></span>
-</p>
-
-</footer>
-  
-
-<script type="text/javascript">
-      var disqus_shortname = 'xavierperez';
-      
-        
-        // var disqus_developer = 1;
-        var disqus_identifier = 'http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/';
-        var disqus_url = 'http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/';
-        var disqus_script = 'embed.js';
-      
-    (function () {
-      var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
-      dsq.src = '//' + disqus_shortname + '.disqus.com/' + disqus_script;
-      (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
-    }());
-</script>
-
-
-
-
-
-
-
-  <script type="text/javascript">
-    (function(){
-      var twitterWidgets = document.createElement('script');
-      twitterWidgets.type = 'text/javascript';
-      twitterWidgets.async = true;
-      twitterWidgets.src = '//platform.twitter.com/widgets.js';
-      document.getElementsByTagName('head')[0].appendChild(twitterWidgets);
-    })();
-  </script>
-
-
-
-
-
 </body>
 </html>
