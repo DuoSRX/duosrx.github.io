@@ -2,20 +2,18 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
 
   <title><![CDATA[Xavier Perez]]></title>
-  <link href="http://xavier-perez.com/atom.xml" rel="self"/>
-  <link href="http://xavier-perez.com/"/>
+  <link href="https://xavier-perez.com/atom.xml" rel="self"/>
+  <link href="https://xavier-perez.com/"/>
   <updated>2014-08-27T16:41:28-07:00</updated>
   <id>http://xavier-perez.com/</id>
   <author>
     <name><![CDATA[Xavier Perez]]></name>
     
   </author>
-  <generator uri="http://octopress.org/">Octopress</generator>
 
-  
   <entry>
     <title type="html"><![CDATA[Enqueuing Sidekiq Jobs Without Sidekiq]]></title>
-    <link href="http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/"/>
+    <link href="https://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq/"/>
     <updated>2014-05-25T05:00:00-07:00</updated>
     <id>http://xavier-perez.com/blog/2014/05/25/enqueuing-sidekiq-job-without-sidekiq</id>
     <content type="html"><![CDATA[<p>Let&rsquo;s say you have a running Sidekiq system and for whatever reason you need to enqueue
