@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101823">
+  <meta name="robots" content="noindex">
+  <title>404 — Page not found | Xavier Perez</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <noscript>
+    <style>
+      .landscape, button { display: none; }
+      img { display: block; width: 100%; height: auto; }
+    </style>
+  </noscript>
+  <script>
+    // Resolve the palette before loading CSS to avoid a flash on light systems.
+    const systemDark = matchMedia('(prefers-color-scheme: dark)');
+    const systemTheme = () => systemDark.matches ? 'night' : 'day';
+    let themePreference;
+    try { themePreference = localStorage.getItem('xp-theme'); } catch {}
+    if (themePreference !== 'day' && themePreference !== 'night') themePreference = null;
+    document.documentElement.dataset.theme = themePreference ?? systemTheme();
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page">
+    <main>
+      <div class="landscape" role="img" aria-label="A lakeside cabin in the mountains under a crescent moon">
+        <canvas width="270" height="78" aria-hidden="true"></canvas>
+        <canvas width="270" height="78" aria-hidden="true"></canvas>
+      </div>
+      <noscript><img src="/cabin.png" width="1200" height="630" alt="A lakeside cabin under a crescent moon"></noscript>
+      <header>
+        <h1>404<span aria-hidden="true">_</span></h1>
+        <button class="theme" type="button" aria-label="Switch to day mode">
+          <span class="sun">
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M8 0h2v3H8zM8 15h2v3H8zM0 8h3v2H0zM15 8h3v2h-3zM2 2h2v2H2zM14 2h2v2h-2zM2 14h2v2H2zM14 14h2v2h-2zM7 5h4v1h1v1h1v4h-1v1h-1v1H7v-1H6v-1H5V7h1V6h1z"/>
+            </svg>Day
+          </span>
+          <span class="moon">
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M7 1h3v2H8v2H7v5h2v2h2v1h4v-1h2v2h-2v2h-3v1H7v-1H4v-2H2v-3H1V7h1V5h2V3h3zM13 3h1v2h2v1h-2v2h-1V6h-2V5h2z"/>
+            </svg>Night
+          </span>
+        </button>
+      </header>
+      <p>Page not found. At least the view’s nice.</p>
+      <footer>
+        <a href="/"><span aria-hidden="true">←</span> Back home</a>
+        <button class="motion" type="button" aria-label="Pause landscape animation">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path class="pause" d="M3 2h3v12H3zM10 2h3v12h-3z"/>
+            <path class="play" d="M3 2h2v1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1H9v1H7v1H5v1H3z"/>
+          </svg>
+        </button>
+      </footer>
+    </main>
+  </div>
+  <script src="/lake.js"></script>
+</body>
+</html>
